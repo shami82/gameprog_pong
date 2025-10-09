@@ -1,7 +1,7 @@
 /**
 * Author: Nishat Shamiha
-* Assignment: Ping Pong Game
-* Date due: 2025-10-11, 11:59pm
+* Assignment: Pong Clone
+* Date due: 2025-10-13, 11:59pm
 * I pledge that I have completed this assignment without
 * collaborating with anyone else, in conformance with the
 * NYU School of Engineering Policies and Procedures on
@@ -15,8 +15,8 @@
 constexpr int   SCREEN_WIDTH  = 1200,
                 SCREEN_HEIGHT = 700,
                 FPS           = 60,
-                SIZE          = 200;
-constexpr float MAX_AMP       = 10.0f;
+                SIZE          = 200,
+                MAX_BALLS     = 3;
 
 constexpr Vector2 ORIGIN         = { SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 },
                   BASE_SIZE      = { (float) SIZE, (float) SIZE },
@@ -33,9 +33,9 @@ Vector2 gBlueWandPosition  = BLUE_INIT_POS,
         gRedWandMovement = { 0.0f, 0.0f },
         gRedWandScale    = BASE_SIZE,
 
-        gBallPosition = BALL_INIT_POS,
-        gBallMovement = { 0.0f, 0.0f },
-        gBallScale    = BASE_SIZE,
+        gBallPositions[MAX_BALLS],
+        gBallMovements[MAX_BALLS],
+        gBallScales[MAX_BALLS],
 
         gBGPosition = BG_INIT_POS,
         gBGMovement = { 0.0f, 0.0f },
@@ -59,30 +59,24 @@ AppStatus gAppStatus     = RUNNING;
 float     gAngle         = 0.0f,
           gPreviousTicks = 0.0f,
           
-          gBallAngle = 0.0f,
-          gBallRotation = 0.0f,
-          
           gSparkTimer = 0.0f,
           sparkDuration = 0.2f; // how long the sparkles sparkle :D
 
 bool      gBlueSparkleShown = false,
           gRedSparkleShown = false,
-          gRoundStarted = false;
+          gRoundStarted = false,
+          gOnePlayerMode = false,
+          gBallActive[MAX_BALLS] = {true, false, false};
 
-//variables for textures
+int       gBallCount = 1;
+
+// variables for textures
 Texture2D gBGTexture;
 Texture2D gBlueWandTexture;
 Texture2D gRedWandTexture;
 Texture2D gBallTexture;
 Texture2D gBlueSparkTexture;
 Texture2D gRedSparkTexture;
-
-Rectangle gBGArea;
-Rectangle gBlueWandArea;
-Rectangle gRedWandArea;
-Rectangle gBallArea;
-Rectangle gBlueSparkArea;
-Rectangle gRedSparkArea;
 
 // Function Declarations
 void initialise();
@@ -153,12 +147,19 @@ void initialise()
 
     gBlueWandScale = {(float)gBlueWandTexture.width * 0.5f, (float)gBlueWandTexture.height * 0.5f};
     gRedWandScale = {(float)gRedWandTexture.width * 0.5f, (float)gRedWandTexture.height * 0.5f};
-    gBallScale = {(float)gBallTexture.width * 0.5f, (float)gBallTexture.height * 0.5f};
 
     gSparkTimer = 0.0f;
 
-    gBallMovement = {-1.0f, -0.5f};
-    gBallMovement = Vector2Normalize(gBallMovement);
+    // setting all the balls to be inactive
+    for (int i = 0; i < MAX_BALLS; i++){
+        gBallPositions[i] = BALL_INIT_POS;
+        gBallMovements[i] = { 0.0f, 0.0f };
+        gBallScales[i] = {
+            (float)gBallTexture.width * 0.5f,
+            (float)gBallTexture.height * 0.5f
+        };
+        gBallActive[i] = (i == 0); // first ball always active
+    }
 
     SetTargetFPS(FPS);
 }
@@ -166,9 +167,6 @@ void initialise()
 void processInput() 
 {
     if (WindowShouldClose()) gAppStatus = TERMINATED;
-
-    gBlueWandMovement = {0.0f, 0.0f};
-    gRedWandMovement = {0.0f, 0.0f};
 
     // controls for the blue wand
     if (IsKeyDown(KEY_W)) gBlueWandMovement.y = -1.0f;
@@ -180,10 +178,54 @@ void processInput()
 
     if (IsKeyPressed(KEY_SPACE) && !gRoundStarted){
         gRoundStarted = true;
-        // randomize ball to left or right
-        gBallMovement = { (GetRandomValue(0, 1) == 0 ? -1.0f : 1.0f), -0.5f };
-        gBallMovement = Vector2Normalize(gBallMovement);
+        gSparkTimer = 0.0f;
+        for (int i = 0; i < gBallCount; ++i){
+            gBallActive[i] = true;
+
+            // random movement per ball
+            float xDirection = (GetRandomValue(0, 1) == 0 ? -1.0f : 1.0f);
+            float yDirection = ((float)GetRandomValue(-200, 200)) / 100.0f;
+            gBallMovements[i] = Vector2Normalize({ xDirection, yDirection });
+
+            // reset position
+            float verticalOffset = 75.0f * (i - (gBallCount - 1) / 2.0f); // offset by num balls
+            gBallPositions[i] = { BALL_INIT_POS.x, BALL_INIT_POS.y + verticalOffset };
+        }
     }
+
+    // changing number of balls
+    if (IsKeyPressed(KEY_ONE)){
+        gBallCount = 1;
+        if (!gRoundStarted){
+            for (int i = 0; i < MAX_BALLS; i++){
+                gBallActive[i] = (i < gBallCount);
+                gBallPositions[i] = BALL_INIT_POS;
+            }
+        }
+    }
+    if (IsKeyPressed(KEY_TWO)){
+        gBallCount = 2;
+        if (!gRoundStarted){
+            for (int i = 0; i < MAX_BALLS; i++){
+                gBallActive[i] = (i < gBallCount);
+                float verticalOffset = 75.0f * (i - 1);
+                gBallPositions[i] = { BALL_INIT_POS.x, BALL_INIT_POS.y + verticalOffset };
+            }
+        }
+    }
+    if (IsKeyPressed(KEY_THREE)){
+        gBallCount = 3;
+        if (!gRoundStarted){
+            for (int i = 0; i < MAX_BALLS; i++){
+                gBallActive[i] = (i < gBallCount);
+                float verticalOffset = 75.0f * (i - 1);
+                gBallPositions[i] = { BALL_INIT_POS.x, BALL_INIT_POS.y + verticalOffset };
+            }
+        }
+    }
+
+    // one player mode toggling
+    if (IsKeyPressed(KEY_T)) gOnePlayerMode = !gOnePlayerMode;
 
     if (IsKeyPressed(KEY_Q) || WindowShouldClose()) gAppStatus = TERMINATED;
 }
@@ -202,9 +244,34 @@ void update()
     if (IsKeyDown(KEY_W)) gBlueWandMovement.y = -1.0f;
     if (IsKeyDown(KEY_S)) gBlueWandMovement.y =  1.0f;
 
-    // red movemnet
-    if (IsKeyDown(KEY_UP)) gRedWandMovement.y = -1.0f;
-    if (IsKeyDown(KEY_DOWN)) gRedWandMovement.y =  1.0f;
+    // red movemnet based on toggle for one player mode
+    if (!gOnePlayerMode){
+        if (IsKeyDown(KEY_UP)) gRedWandMovement.y = -1.0f;
+        if (IsKeyDown(KEY_DOWN)) gRedWandMovement.y =  1.0f;
+    }
+    else{ // one player mode w/ ball tracking movement for red
+        float ballY = SCREEN_HEIGHT / 2.0f;
+
+        for (int i = 0; i < gBallCount; ++i){
+            if (gBallActive[i]){
+                ballY = gBallPositions[i].y;
+                break;
+            }
+        }
+
+        float redY = gRedWandPosition.y;
+        float tolerance = 10.0f;
+
+        if (fabs(ballY - redY) > tolerance){
+            gRedWandMovement.y = (ballY > redY) ? 1.0f : -1.0f;
+        }
+        else{
+            gRedWandMovement.y = 0.0f;
+        }
+
+        float botSpeed = 0.8f; // slower speed
+        gRedWandMovement = Vector2Scale(gRedWandMovement, botSpeed);
+    }
 
     // normalize
     if (Vector2Length(gBlueWandMovement) > 1.0f){
@@ -214,61 +281,94 @@ void update()
         gRedWandMovement = Vector2Normalize(gRedWandMovement);
     }
 
-    float wandSpeed = 300.0f;
+    float wandSpeed = 400.0f;
 
+    // limiting out of bounds for wands
     gBlueWandPosition.y += gBlueWandMovement.y * wandSpeed * deltaTime;
-    gRedWandPosition.y  += gRedWandMovement.y  * wandSpeed * deltaTime;
-
-    // ball movement
-    if (!gRoundStarted) return;
-
-    float ballSpeed = 400.0f;
-    gBallPosition.x += gBallMovement.x * ballSpeed * deltaTime;
-    gBallPosition.y += gBallMovement.y * ballSpeed * deltaTime;
-
-    // ball hitting out of bounds - top or bottom
-    if (gBallPosition.y - gBallScale.y / 2 < 0 || gBallPosition.y + gBallScale.y / 2 > SCREEN_HEIGHT) {
-        gBallMovement.y *= -1; // move opposite way vertically
+    float halfBlueHeight = gBlueWandScale.y / 2.0f;
+    if (gBlueWandPosition.y - halfBlueHeight < 0){
+        gBlueWandPosition.y = halfBlueHeight;
     }
-    // ball hitting out of bounds - left or right
-    if (gBallPosition.x - gBallScale.x / 2 < 0 || gBallPosition.x + gBallScale.x / 2 > SCREEN_WIDTH) {
-        gBallPosition = BALL_INIT_POS;
-        gBallMovement = { 0.0f, 0.0f };
-        gBlueSparkleShown = false;
-        gRedSparkleShown = false;
+    else if (gBlueWandPosition.y + halfBlueHeight > SCREEN_HEIGHT){
+        gBlueWandPosition.y = SCREEN_HEIGHT - halfBlueHeight;
+    }
+    
+    gRedWandPosition.y += gRedWandMovement.y * wandSpeed * deltaTime;
+    float halfRedHeight = gRedWandScale.y / 2.0f;
+    if (gRedWandPosition.y - halfRedHeight < 0){
+        gRedWandPosition.y = halfRedHeight;
+    }
+    else if (gRedWandPosition.y + halfRedHeight > SCREEN_HEIGHT){
+        gRedWandPosition.y = SCREEN_HEIGHT - halfRedHeight;
+    }
+
+    // number of balls
+    if (IsKeyPressed(KEY_ONE)) gBallCount = 1;
+    if (IsKeyPressed(KEY_TWO)) gBallCount = 2;
+    if (IsKeyPressed(KEY_THREE)) gBallCount = 3;
+    if (gBallCount > MAX_BALLS) gBallCount = MAX_BALLS;
+
+    float ballSpeed = 600.0f;
+    
+    // updating each of the balls movements
+    for (int i = 0; i < gBallCount; i++){
+        if (!gBallActive[i]) continue;
+
+        Vector2& position = gBallPositions[i];
+        Vector2& movement = gBallMovements[i];
+        Vector2& scale = gBallScales[i];
+
+        position.x += movement.x * ballSpeed * deltaTime;
+        position.y += movement.y * ballSpeed * deltaTime;
+
+        // ball hitting top and bottom of screen
+        if (position.y - scale.y / 2 < 0 || position.y + scale.y / 2 > SCREEN_HEIGHT){
+            movement.y *= -1;
+        }
+        // ball hitting the sides of the screen
+        if (position.x - scale.x / 2 < 0 || position.x + scale.x / 2 > SCREEN_WIDTH){
+            gBallActive[i] = false;
+        }
+
+        // collide with blue wand
+        if (isColliding(&position, &scale, &gBlueWandPosition, &gBlueWandScale)){
+            movement.x = fabs(movement.x); // ball move right
+            gBlueSparkleShown = true;
+            gSparkTimer = 0.0f;
+            gBlueSparkPosition = { gBlueWandPosition.x + 10.0f, gBlueWandPosition.y };;
+        }
+
+        // collide with red wand
+        if (isColliding(&position, &scale, &gRedWandPosition, &gRedWandScale)){
+            movement.x = -fabs(movement.x); // ball move left
+            gRedSparkleShown = true;
+            gSparkTimer = 0.0f;
+            gRedSparkPosition = gRedWandPosition;
+        }
+    }
+
+    // check if the balls are inacitve then end round
+    bool allBallsInactive = true;
+    for (int i = 0; i < gBallCount; ++i){
+        if (gBallActive[i]){
+            allBallsInactive = false;
+            break;
+        }
+    }
+    if (allBallsInactive){
         gRoundStarted = false;
-    }
-
-    // collide with blue wand
-    if (isColliding(&gBallPosition, &gBallScale, &gBlueWandPosition, &gBlueWandScale)) {
-        gBallMovement.x = fabs(gBallMovement.x); // ball move right
-        gBlueSparkleShown = true;
-        gSparkTimer = 0.0f;
-        gBlueSparkPosition = { gBlueWandPosition.x + 10.0f, gBlueWandPosition.y };;
-    }
-
-    // collide with red wand
-    if (isColliding(&gBallPosition, &gBallScale, &gRedWandPosition, &gRedWandScale)) {
-        gBallMovement.x = -fabs(gBallMovement.x); // ball move left
-        gRedSparkleShown = true;
-        gSparkTimer = 0.0f;
-        gRedSparkPosition = gRedWandPosition;
     }
 
     // sparkles
     gSparkTimer += deltaTime;
-    if (gSparkTimer >= sparkDuration) {
+    if (gSparkTimer >= sparkDuration){
         gBlueSparkleShown = false;
         gRedSparkleShown = false;
     }
 
     //TODO
-    // - limit the paddles from going out of bounds
-    // - add multiple balls
-    // - keep score
-    // - add randomization to ball going in either direction
-    // - increase difficulty
-
+    // - GAME OVER SCREEN (winner screen) (dependent on player mode too)
+    
 }
 
 void render()
@@ -279,7 +379,12 @@ void render()
     renderObject(&gBGTexture, &gBGPosition, &gBGScale); // background
     renderObject(&gBlueWandTexture, &gBlueWandPosition, &gBlueWandScale); // blue wand
     renderObject(&gRedWandTexture, &gRedWandPosition, &gRedWandScale); // red wand
-    renderObject(&gBallTexture, &gBallPosition, &gBallScale); // ball
+    for (int i = 0; i < gBallCount; ++i){ // balls
+        if (!gBallActive[i]) continue;
+        else{
+            renderObject(&gBallTexture, &gBallPositions[i], &gBallScales[i]);
+        }
+    }
 
     if (gBlueSparkleShown){ // blue sparkles
         renderObject(&gBlueSparkTexture, &gBlueSparkPosition, &gBlueSparkScale);
@@ -292,7 +397,15 @@ void render()
     EndDrawing();
 }
 
-void shutdown() { CloseWindow(); }
+void shutdown() { 
+    CloseWindow(); 
+    UnloadTexture(gBGTexture);
+    UnloadTexture(gBlueWandTexture);
+    UnloadTexture(gRedWandTexture);
+    UnloadTexture(gBallTexture);
+    UnloadTexture(gBlueSparkTexture);
+    UnloadTexture(gRedSparkTexture);
+}
 
 int main(void)
 {
