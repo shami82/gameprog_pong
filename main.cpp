@@ -25,6 +25,8 @@ constexpr Vector2 ORIGIN         = { SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 },
                   BALL_INIT_POS = { ORIGIN.x, ORIGIN.y },
                   BG_INIT_POS = { ORIGIN.x, ORIGIN.y };
 
+const float BALL_START_DELAY = 0.5f; // small delay everytime game starts
+
 Vector2 gBlueWandPosition  = BLUE_INIT_POS,
         gBlueWandMovement  = { 0.0f, 0.0f },
         gBlueWandScale     = BASE_SIZE,
@@ -53,6 +55,8 @@ constexpr char RED_WAND[] = "assets/redwand.PNG";
 constexpr char BALL[] = "assets/spellball.PNG";
 constexpr char BLUE_SPARK[] = "assets/blue_sparkle.PNG";
 constexpr char RED_SPARK[] = "assets/red_sparkle.PNG";
+constexpr char BLUE_WIN[] = "assets/blue_win.PNG";
+constexpr char RED_WIN[] = "assets/red_win.PNG";
 
 // Global Variables
 AppStatus gAppStatus     = RUNNING;
@@ -61,22 +65,31 @@ float     gAngle         = 0.0f,
           
           gSparkTimer = 0.0f,
           sparkDuration = 0.2f; // how long the sparkles sparkle :D
+          gBallStartDelayTimer = 0.0f;
 
 bool      gBlueSparkleShown = false,
           gRedSparkleShown = false,
           gRoundStarted = false,
           gOnePlayerMode = false,
-          gBallActive[MAX_BALLS] = {true, false, false};
+          gBallActive[MAX_BALLS] = {true, false, false},
+          gShowWinScreen = false,
+          gBlueWins = false;
 
 int       gBallCount = 1;
 
 // variables for textures
-Texture2D gBGTexture;
-Texture2D gBlueWandTexture;
-Texture2D gRedWandTexture;
-Texture2D gBallTexture;
-Texture2D gBlueSparkTexture;
-Texture2D gRedSparkTexture;
+Texture2D gBGTexture,
+          gBlueWandTexture,
+          gRedWandTexture,
+          gBallTexture,
+          gBlueSparkTexture,
+          gRedSparkTexture,
+          gBlueWinTexture,
+          gRedWinTexture;
+
+// ui variables
+char gModeMessage[64] = "Multiplayer Mode";
+char gBallCountMessage[64] = "1 Ball Now";
 
 // Function Declarations
 void initialise();
@@ -144,6 +157,8 @@ void initialise()
     gBallTexture = LoadTexture(BALL);
     gBlueSparkTexture = LoadTexture(BLUE_SPARK);
     gRedSparkTexture  = LoadTexture(RED_SPARK);
+    gBlueWinTexture = LoadTexture(BLUE_WIN);
+    gRedWinTexture = LoadTexture(RED_WIN);
 
     gBlueWandScale = {(float)gBlueWandTexture.width * 0.5f, (float)gBlueWandTexture.height * 0.5f};
     gRedWandScale = {(float)gRedWandTexture.width * 0.5f, (float)gRedWandTexture.height * 0.5f};
@@ -176,7 +191,7 @@ void processInput()
     if (IsKeyDown(KEY_UP)) gRedWandMovement.y = -1.0f;
     if (IsKeyDown(KEY_DOWN)) gRedWandMovement.y =  1.0f;
 
-    if (IsKeyPressed(KEY_SPACE) && !gRoundStarted){
+    if (IsKeyPressed(KEY_SPACE) && !gRoundStarted && gBallStartDelayTimer <= 0.0f){
         gRoundStarted = true;
         gSparkTimer = 0.0f;
         for (int i = 0; i < gBallCount; ++i){
@@ -193,9 +208,15 @@ void processInput()
         }
     }
 
+    // restart the game
+    if (gShowWinScreen && IsKeyPressed(KEY_SPACE)){
+        gShowWinScreen = false;
+    }
+
     // changing number of balls
     if (IsKeyPressed(KEY_ONE)){
         gBallCount = 1;
+        sprintf(gBallCountMessage, "1 Ball Now");
         if (!gRoundStarted){
             for (int i = 0; i < MAX_BALLS; i++){
                 gBallActive[i] = (i < gBallCount);
@@ -205,6 +226,7 @@ void processInput()
     }
     if (IsKeyPressed(KEY_TWO)){
         gBallCount = 2;
+        sprintf(gBallCountMessage, "2 Balls Now");
         if (!gRoundStarted){
             for (int i = 0; i < MAX_BALLS; i++){
                 gBallActive[i] = (i < gBallCount);
@@ -215,6 +237,7 @@ void processInput()
     }
     if (IsKeyPressed(KEY_THREE)){
         gBallCount = 3;
+        sprintf(gBallCountMessage, "3 Balls Now");
         if (!gRoundStarted){
             for (int i = 0; i < MAX_BALLS; i++){
                 gBallActive[i] = (i < gBallCount);
@@ -225,7 +248,15 @@ void processInput()
     }
 
     // one player mode toggling
-    if (IsKeyPressed(KEY_T)) gOnePlayerMode = !gOnePlayerMode;
+    if (IsKeyPressed(KEY_T)){
+        gOnePlayerMode = !gOnePlayerMode;
+        if (gOnePlayerMode){
+            sprintf(gModeMessage, "Single-Player Mode");
+        }
+        else{
+            sprintf(gModeMessage, "Multiplayer Mode");
+        }
+    }
 
     if (IsKeyPressed(KEY_Q) || WindowShouldClose()) gAppStatus = TERMINATED;
 }
@@ -348,6 +379,14 @@ void update()
     }
 
     // check if the balls are inacitve then end round
+    // TODO: FIX THE BALLS NOT SPAWNING CENTER WHEN DONE (INACTIVE ISSUE) 
+    // RAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+    // RAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+    // RAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+    // RAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+    // RAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+    // BELOW
+    // tried but lowkey might cover with the ending screen instead of them all poofing
     bool allBallsInactive = true;
     for (int i = 0; i < gBallCount; ++i){
         if (gBallActive[i]){
@@ -355,8 +394,68 @@ void update()
             break;
         }
     }
-    if (allBallsInactive){
+    if (allBallsInactive && gRoundStarted){
         gRoundStarted = false;
+        int leftHits = 0;
+        int rightHits = 0;
+
+        if (gBallCount == 1){ // winner based on which wall the ball hits
+            for (int i = 0; i < gBallCount; ++i){
+                if (!gBallActive[i]){
+                    if (gBallPositions[i].x < SCREEN_WIDTH / 2){
+                        gBlueWins = false; // hit the left side
+                    } 
+                    else{
+                        gBlueWins = true;  // hit the right side
+                    }
+                }
+            }
+        }
+
+        else if (gBallCount == 2){ // winner based on last ball left
+            for (int i = gBallCount - 1; i >= 0; --i){
+                if (!gBallActive[i]){
+                    if (gBallPositions[i].x < SCREEN_WIDTH / 2){
+                        gBlueWins = false;
+                    } 
+                    else{
+                        gBlueWins = true;
+                    }
+                    break;
+                }
+            }
+        }
+
+        else if (gBallCount == 3){ // winner based on who got more hits by balls
+            for (int i = 0; i < gBallCount; ++i){
+                if (gBallPositions[i].x < SCREEN_WIDTH / 2){
+                    leftHits++;
+                } 
+                else{
+                    rightHits++;
+                }
+            }
+            if (leftHits < rightHits){
+                gBlueWins = false;
+            } 
+            else {
+                gBlueWins = true;
+            } 
+        }
+        gShowWinScreen = true;
+
+        // reset the balls
+        for (int i = 0; i < gBallCount; ++i){
+            gBallActive[i] = false;
+            gBallMovements[i] = {0.0f, 0.0f};
+            float verticalOffset = 75.0f * (i - 1);
+            gBallPositions[i] = { BALL_INIT_POS.x, BALL_INIT_POS.y + verticalOffset };
+        }
+        for (int i = gBallCount; i < MAX_BALLS; ++i){
+            gBallActive[i] = false;
+            gBallMovements[i] = { 0.0f, 0.0f };
+            gBallPositions[i] = BALL_INIT_POS;
+        }
     }
 
     // sparkles
@@ -376,6 +475,13 @@ void render()
     BeginDrawing();
     ClearBackground(BLACK); // def to black if bg no work
 
+    if (gShowWinScreen){
+        Texture2D* winTexture = gBlueWins ? &gBlueWinTexture : &gRedWinTexture;
+        renderObject(winTexture, &gBGPosition, &gBGScale);
+        EndDrawing();
+        return; // skip rendering everything else
+    }
+
     renderObject(&gBGTexture, &gBGPosition, &gBGScale); // background
     renderObject(&gBlueWandTexture, &gBlueWandPosition, &gBlueWandScale); // blue wand
     renderObject(&gRedWandTexture, &gRedWandPosition, &gRedWandScale); // red wand
@@ -394,6 +500,23 @@ void render()
         renderObject(&gRedSparkTexture, &gRedSparkPosition, &gRedSparkScale);
     }
 
+    // instruction messages
+    const char* instructions =  "Player 1 (Blue): W/S | Player 2 (Red): UP/DOWN\n   T: Toggle Single Player | 1/2/3: Ball Count";
+    int fontSize = 20;
+    int instructionWidth = MeasureText(instructions, fontSize);
+    DrawText(instructions, (SCREEN_WIDTH - instructionWidth) / 2, 30, fontSize, WHITE);
+
+    // bottom center messages (mode/ball count)
+    int bottomFontSize = 24;
+
+    // mode message
+    int modeTextWidth = MeasureText(gModeMessage, bottomFontSize);
+    DrawText(gModeMessage, (SCREEN_WIDTH - modeTextWidth) / 2, SCREEN_HEIGHT - 60, bottomFontSize, LIGHTGRAY);
+
+    // ball count message
+    int ballTextWidth = MeasureText(gBallCountMessage, bottomFontSize);
+    DrawText(gBallCountMessage, (SCREEN_WIDTH - ballTextWidth) / 2, SCREEN_HEIGHT - 30, bottomFontSize, LIGHTGRAY);
+
     EndDrawing();
 }
 
@@ -405,6 +528,8 @@ void shutdown() {
     UnloadTexture(gBallTexture);
     UnloadTexture(gBlueSparkTexture);
     UnloadTexture(gRedSparkTexture);
+    UnloadTexture(gBlueWinTexture);
+    UnloadTexture(gRedWinTexture);
 }
 
 int main(void)
