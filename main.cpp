@@ -406,7 +406,7 @@ void update()
         int leftHits = 0;
         int rightHits = 0;
 
-        //SINGLE WORKS
+        // winning logic for 1 ball
         if (gBallCount == 1){ // winner based on which wall the ball hits
             for (int i = 0; i < gBallCount; ++i){
                 if (!gBallActive[i]){ 
@@ -420,7 +420,7 @@ void update()
             }
         }
 
-        // DOUBLE WORKS
+        // winning logic for 2 balls
         else if (gBallCount == 2){ // winner based on whihc get both, if tie then "random"
             for (int i = 0; i < gBallCount; ++i){
                 if (!gBallActive[i]){ 
@@ -434,7 +434,7 @@ void update()
             }
         }
 
-        // TRIPLE WORKS
+        // winning logic for 3 balls
         else if (gBallCount == 3){ // winner based on who got more hits by balls
             for (int i = 0; i < gBallCount; ++i){
                 if (gBallPositions[i].x < SCREEN_WIDTH / 2){
@@ -447,7 +447,7 @@ void update()
             if (leftHits < rightHits){
                 gBlueWins = true;
             } 
-            else {
+            else{
                 gBlueWins = false;
             } 
         }
@@ -474,17 +474,13 @@ void update()
         gBlueSparkleShown = false;
         gRedSparkleShown = false;
     }
-
-    //TODO: FIX BUGS
-    // - single player mode, blue wins even when the alst ball goes on blues side
-    //   - when 
     
 }
 
 void render()
 {
     BeginDrawing();
-    ClearBackground(BLACK); // def to black if bg no work
+    ClearBackground(BLACK); // default to black if bg no work
 
     if (gShowWinScreen){
         Texture2D* winTexture = gBlueWins ? &gBlueWinTexture : &gRedWinTexture;
@@ -504,6 +500,7 @@ void render()
     renderObject(&gBGTexture, &gBGPosition, &gBGScale); // background
     renderObject(&gBlueWandTexture, &gBlueWandPosition, &gBlueWandScale); // blue wand
     renderObject(&gRedWandTexture, &gRedWandPosition, &gRedWandScale); // red wand
+    
     for (int i = 0; i < gBallCount; ++i){ // balls
         if (!gBallActive[i]) continue;
         else{
@@ -520,7 +517,7 @@ void render()
     }
 
     // instruction messages
-    const char* instructions =  "Player 1 (Blue): W/S | Player 2 (Red): UP/DOWN\n   T: Toggle Single Player | 1/2/3: Ball Count";
+    const char* instructions =  "Player 1 (Blue): W/S | Player 2 (Red): UP/DOWN\n\t\tT: Toggle Single Player | 1/2/3: Ball Count\n\t\t\t\t\t\t\t\tPress [SPACE] to restart";
     int fontSize = 20;
     int instructionWidth = MeasureText(instructions, fontSize);
     if (!gRoundStarted && gBallStartDelayTimer <= 0.0f && !gShowWinScreen){ // hide instrs when playing
