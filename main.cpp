@@ -25,7 +25,7 @@ constexpr Vector2 ORIGIN         = { SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 },
                   BALL_INIT_POS = { ORIGIN.x, ORIGIN.y },
                   BG_INIT_POS = { ORIGIN.x, ORIGIN.y };
 
-const float BALL_START_DELAY = 0.5f; // small delay everytime game starts
+const float BALL_START_DELAY = 0.75f; // small delay everytime game starts
 
 Vector2 gBlueWandPosition  = BLUE_INIT_POS,
         gBlueWandMovement  = { 0.0f, 0.0f },
@@ -64,7 +64,7 @@ float     gAngle         = 0.0f,
           gPreviousTicks = 0.0f,
           
           gSparkTimer = 0.0f,
-          sparkDuration = 0.2f; // how long the sparkles sparkle :D
+          sparkDuration = 0.2f, // how long the sparkles sparkle :D
           gBallStartDelayTimer = 0.0f;
 
 bool      gBlueSparkleShown = false,
@@ -192,18 +192,12 @@ void processInput()
     if (IsKeyDown(KEY_DOWN)) gRedWandMovement.y =  1.0f;
 
     if (IsKeyPressed(KEY_SPACE) && !gRoundStarted && gBallStartDelayTimer <= 0.0f){
-        gRoundStarted = true;
-        gSparkTimer = 0.0f;
-        for (int i = 0; i < gBallCount; ++i){
+        gBallStartDelayTimer = BALL_START_DELAY;
+        for (int i = 0; i < gBallCount; ++i){ // reset the balls, no movement
             gBallActive[i] = true;
+            gBallMovements[i] = { 0.0f, 0.0f };
 
-            // random movement per ball
-            float xDirection = (GetRandomValue(0, 1) == 0 ? -1.0f : 1.0f);
-            float yDirection = ((float)GetRandomValue(-200, 200)) / 100.0f;
-            gBallMovements[i] = Vector2Normalize({ xDirection, yDirection });
-
-            // reset position
-            float verticalOffset = 75.0f * (i - (gBallCount - 1) / 2.0f); // offset by num balls
+            float verticalOffset = 75.0f * (i - (gBallCount - 1) / 2.0f);
             gBallPositions[i] = { BALL_INIT_POS.x, BALL_INIT_POS.y + verticalOffset };
         }
     }
@@ -268,6 +262,21 @@ void update()
     float deltaTime = ticks - gPreviousTicks;
     gPreviousTicks = ticks;
 
+    if (gBallStartDelayTimer > 0.0f){ // ball movement delay when round starts
+        gBallStartDelayTimer -= deltaTime;
+
+        if (gBallStartDelayTimer <= 0.0f){
+            gRoundStarted = true;
+            gSparkTimer = 0.0f;
+
+            for (int i = 0; i < gBallCount; ++i){
+                float xDirection = (GetRandomValue(0, 1) == 0 ? -1.0f : 1.0f);
+                float yDirection = ((float)GetRandomValue(-200, 200)) / 100.0f;
+                gBallMovements[i] = Vector2Normalize({ xDirection, yDirection });
+            }
+        }
+    }
+
     gBlueWandMovement = {0.0f, 0.0f};
     gRedWandMovement = {0.0f, 0.0f};
 
@@ -290,11 +299,10 @@ void update()
             }
         }
 
-        float redY = gRedWandPosition.y;
         float tolerance = 10.0f;
 
-        if (fabs(ballY - redY) > tolerance){
-            gRedWandMovement.y = (ballY > redY) ? 1.0f : -1.0f;
+        if (fabs(ballY - gRedWandPosition.y) > tolerance){
+            gRedWandMovement.y = (ballY > gRedWandPosition.y) ? 1.0f : -1.0f;
         }
         else{
             gRedWandMovement.y = 0.0f;
@@ -334,6 +342,7 @@ void update()
     }
 
     // number of balls
+    // DOUBLE CHECK IF THESE SHOULD BE ONLY WHEN ROUND STARTED OR NOT
     if (IsKeyPressed(KEY_ONE)) gBallCount = 1;
     if (IsKeyPressed(KEY_TWO)) gBallCount = 2;
     if (IsKeyPressed(KEY_THREE)) gBallCount = 3;
@@ -377,16 +386,8 @@ void update()
             gRedSparkPosition = gRedWandPosition;
         }
     }
-
-    // check if the balls are inacitve then end round
-    // TODO: FIX THE BALLS NOT SPAWNING CENTER WHEN DONE (INACTIVE ISSUE) 
-    // RAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
-    // RAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
-    // RAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
-    // RAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
-    // RAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
-    // BELOW
-    // tried but lowkey might cover with the ending screen instead of them all poofing
+    
+    // logic for ending game + declaring winner
     bool allBallsInactive = true;
     for (int i = 0; i < gBallCount; ++i){
         if (gBallActive[i]){
@@ -399,33 +400,35 @@ void update()
         int leftHits = 0;
         int rightHits = 0;
 
+        //SINGLE WORKS
         if (gBallCount == 1){ // winner based on which wall the ball hits
             for (int i = 0; i < gBallCount; ++i){
-                if (!gBallActive[i]){
+                if (!gBallActive[i]){ 
                     if (gBallPositions[i].x < SCREEN_WIDTH / 2){
                         gBlueWins = false; // hit the left side
                     } 
-                    else{
+                    else{ 
                         gBlueWins = true;  // hit the right side
                     }
                 }
             }
         }
 
-        else if (gBallCount == 2){ // winner based on last ball left
-            for (int i = gBallCount - 1; i >= 0; --i){
-                if (!gBallActive[i]){
+        // DOUBLE WORKS
+        else if (gBallCount == 2){ // winner based on whihc get both, if tie then "random"
+            for (int i = 0; i < gBallCount; ++i){
+                if (!gBallActive[i]){ 
                     if (gBallPositions[i].x < SCREEN_WIDTH / 2){
-                        gBlueWins = false;
+                        gBlueWins = false; // hit the left side
                     } 
-                    else{
-                        gBlueWins = true;
+                    else{ 
+                        gBlueWins = true;  // hit the right side
                     }
-                    break;
                 }
             }
         }
 
+        // TRIPLE WORKS
         else if (gBallCount == 3){ // winner based on who got more hits by balls
             for (int i = 0; i < gBallCount; ++i){
                 if (gBallPositions[i].x < SCREEN_WIDTH / 2){
@@ -436,10 +439,10 @@ void update()
                 }
             }
             if (leftHits < rightHits){
-                gBlueWins = false;
+                gBlueWins = true;
             } 
             else {
-                gBlueWins = true;
+                gBlueWins = false;
             } 
         }
         gShowWinScreen = true;
@@ -465,8 +468,9 @@ void update()
         gRedSparkleShown = false;
     }
 
-    //TODO
-    // - GAME OVER SCREEN (winner screen) (dependent on player mode too)
+    //TODO: FIX BUGS
+    // - single player mode, blue wins even when the alst ball goes on blues side
+    //   - when 
     
 }
 
@@ -504,7 +508,9 @@ void render()
     const char* instructions =  "Player 1 (Blue): W/S | Player 2 (Red): UP/DOWN\n   T: Toggle Single Player | 1/2/3: Ball Count";
     int fontSize = 20;
     int instructionWidth = MeasureText(instructions, fontSize);
-    DrawText(instructions, (SCREEN_WIDTH - instructionWidth) / 2, 30, fontSize, WHITE);
+    if (!gRoundStarted && gBallStartDelayTimer <= 0.0f && !gShowWinScreen){ // hide instrs when playing
+        DrawText(instructions, (SCREEN_WIDTH - instructionWidth) / 2, 30, fontSize, WHITE);
+    }
 
     // bottom center messages (mode/ball count)
     int bottomFontSize = 24;
