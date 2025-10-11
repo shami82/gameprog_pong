@@ -25,7 +25,8 @@ constexpr Vector2 ORIGIN         = { SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 },
                   BALL_INIT_POS = { ORIGIN.x, ORIGIN.y },
                   BG_INIT_POS = { ORIGIN.x, ORIGIN.y };
 
-const float BALL_START_DELAY = 0.75f; // small delay everytime game starts
+const float BALL_START_DELAY = 0.75f, // small delay everytime game starts
+            WIN_TEXT_DELAY = 0.5f;
 
 Vector2 gBlueWandPosition  = BLUE_INIT_POS,
         gBlueWandMovement  = { 0.0f, 0.0f },
@@ -65,7 +66,9 @@ float     gAngle         = 0.0f,
           
           gSparkTimer = 0.0f,
           sparkDuration = 0.2f, // how long the sparkles sparkle :D
-          gBallStartDelayTimer = 0.0f;
+          gBallStartDelayTimer = 0.0f,
+          
+          gWinScreenTimer = 0.0f;
 
 bool      gBlueSparkleShown = false,
           gRedSparkleShown = false,
@@ -262,6 +265,10 @@ void update()
     float deltaTime = ticks - gPreviousTicks;
     gPreviousTicks = ticks;
 
+    if (gShowWinScreen){
+        gWinScreenTimer += deltaTime;
+    }
+
     if (gBallStartDelayTimer > 0.0f){ // ball movement delay when round starts
         gBallStartDelayTimer -= deltaTime;
 
@@ -291,6 +298,7 @@ void update()
     }
     else{ // one player mode w/ ball tracking movement for red
         float ballY = SCREEN_HEIGHT / 2.0f;
+        float tolerance = 10.0f;
 
         for (int i = 0; i < gBallCount; ++i){
             if (gBallActive[i]){
@@ -298,8 +306,6 @@ void update()
                 break;
             }
         }
-
-        float tolerance = 10.0f;
 
         if (fabs(ballY - gRedWandPosition.y) > tolerance){
             gRedWandMovement.y = (ballY > gRedWandPosition.y) ? 1.0f : -1.0f;
@@ -446,6 +452,7 @@ void update()
             } 
         }
         gShowWinScreen = true;
+        gWinScreenTimer = 0.0f;
 
         // reset the balls
         for (int i = 0; i < gBallCount; ++i){
@@ -482,6 +489,14 @@ void render()
     if (gShowWinScreen){
         Texture2D* winTexture = gBlueWins ? &gBlueWinTexture : &gRedWinTexture;
         renderObject(winTexture, &gBGPosition, &gBGScale);
+
+        if (gWinScreenTimer >= WIN_TEXT_DELAY){ // show the restart message
+            const char* restartMsg = "Press [SPACE] to restart | Press [1]/[2]/[3] to change number of balls";
+            int fontSize = 20;
+            int textWidth = MeasureText(restartMsg, fontSize);
+            DrawText(restartMsg, (SCREEN_WIDTH - textWidth) / 2, SCREEN_HEIGHT - 50, fontSize, WHITE);
+        }
+
         EndDrawing();
         return; // skip rendering everything else
     }
